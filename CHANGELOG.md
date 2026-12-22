@@ -2,7 +2,7 @@
 
 Notes for changes that need more than a commit subject. Every release's full commit list is on [GitHub](https://github.com/xraph/keysmith/releases).
 
-## Unreleased
+## v1.10.0 (2026-12-22)
 
 ### Security
 
