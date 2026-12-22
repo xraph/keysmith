@@ -2,7 +2,6 @@ package api
 
 import (
 	"fmt"
-	"net/http"
 
 	"github.com/xraph/forge"
 
@@ -10,7 +9,7 @@ import (
 	"github.com/xraph/keysmith/rotation"
 )
 
-func (a *API) listRotations(ctx forge.Context, req *ListRotationsRequest) ([]*RotationResponse, error) {
+func (a *API) listRotations(ctx forge.Context, req *ListRotationsRequest) (*[]*RotationResponse, error) {
 	keyID, err := id.ParseKeyID(ctx.Param("keyId"))
 	if err != nil {
 		return nil, forge.BadRequest(fmt.Sprintf("invalid key ID: %v", err))
@@ -25,9 +24,5 @@ func (a *API) listRotations(ctx forge.Context, req *ListRotationsRequest) ([]*Ro
 		return nil, fmt.Errorf("list rotations: %w", err)
 	}
 
-	resp := make([]*RotationResponse, len(records))
-	for i, r := range records {
-		resp[i] = toRotationResponse(r)
-	}
-	return resp, ctx.JSON(http.StatusOK, resp)
+	return listOf(records, toRotationResponse), nil
 }

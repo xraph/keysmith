@@ -150,7 +150,9 @@ func (e *Extension) init(fapp forge.App) error {
 		if basePath == "" {
 			basePath = "/keysmith"
 		}
-		e.apiHandler.RegisterRoutes(fapp.Router().Group(basePath))
+		if err := e.apiHandler.RegisterRoutes(fapp.Router().Group(basePath)); err != nil {
+			return err
+		}
 	}
 
 	return nil

@@ -7,6 +7,8 @@ When mounted via the Forge extension, Keysmith exposes a REST API for managing A
 
 The API has no authentication of its own. Anyone who can reach it can create, rotate and revoke keys. Put your auth middleware in front of the base path, or turn the routes off with `disable_routes` and call the engine from your own handlers. Create the scopes a key will carry (`POST /v1/scopes`) before you create the key.
 
+Every response body is one JSON document. List routes answer a JSON array, and an empty one when nothing matches. They return 50 rows unless you pass `limit` (1000 at most), and `offset` skips rows. The usage aggregates aren't paged. Every query parameter is optional, and one the server can't read (a malformed timestamp, for example) is a 400.
+
 ## Keys
 
 ### Create API key
@@ -28,6 +30,8 @@ POST /v1/keys
 }
 ```
 
+`name`, `prefix` and `environment` are required. You can also send `description` and `metadata`.
+
 **Response (201):**
 
 ```json
@@ -48,7 +52,26 @@ POST /v1/keys
 ### List API keys
 
 ```
-GET /v1/keys?limit=50&offset=0&state=active&environment=live
+GET /v1/keys?limit=50&offset=0&state=active&environment=live&policy_id=kpol_01h2xce...
+```
+
+**Response (200):**
+
+```json
+[
+  {
+    "id": "akey_01h2xce...",
+    "tenant_id": "tenant-1",
+    "app_id": "my-app",
+    "name": "Production Key",
+    "prefix": "sk",
+    "hint": "a3f8",
+    "environment": "live",
+    "state": "active",
+    "created_at": "2024-01-15T10:30:00Z",
+    "updated_at": "2024-01-15T10:30:00Z"
+  }
+]
 ```
 
 ### Get API key
@@ -107,6 +130,8 @@ POST /v1/keys/:keyId/rotate
 }
 ```
 
+`reason` is required. `grace_period` is how long the previous key keeps working. Leave it out and the key's policy decides, or 24 hours without one. Send `"0s"` for a leaked key, so the old one stops at once.
+
 ### Revoke API key
 
 ```
@@ -120,6 +145,8 @@ POST /v1/keys/:keyId/revoke
   "reason": "compromised"
 }
 ```
+
+`reason` is optional, but the route needs a JSON body: send `{}` without one.
 
 ### Suspend API key
 
@@ -147,12 +174,14 @@ POST /v1/policies
 {
   "name": "Standard API",
   "rate_limit": 1000,
-  "rate_window": "1m",
+  "rate_limit_window": "1m",
   "allowed_ips": ["10.0.0.0/8"],
   "allowed_origins": ["https://app.example.com"],
-  "max_key_age": "2160h"
+  "max_key_lifetime": "2160h"
 }
 ```
+
+Only `name` is required. The other fields are `description`, `burst_limit`, `allowed_scopes`, `rotation_period`, `grace_period`, `daily_quota` and `monthly_quota`. Durations take Go's units plus whole days and weeks, such as `90d` or `2w`.
 
 ### List policies
 
@@ -171,6 +200,8 @@ GET /v1/policies/:policyId
 ```
 PUT /v1/policies/:policyId
 ```
+
+Takes the same body as create and replaces those fields, so one you leave out is cleared. Read the policy first and send it back with your changes.
 
 ### Delete policy
 
@@ -195,10 +226,12 @@ POST /v1/scopes
 }
 ```
 
+Only `name` is required. `parent` names the scope's parent.
+
 ### List scopes
 
 ```
-GET /v1/scopes?limit=100&offset=0
+GET /v1/scopes?parent=read&limit=100&offset=0
 ```
 
 ### Delete scope
@@ -240,20 +273,24 @@ DELETE /v1/keys/:keyId/scopes
 ### Get key usage
 
 ```
-GET /v1/keys/:keyId/usage?from=2024-01-01T00:00:00Z&to=2024-01-31T23:59:59Z&limit=100
+GET /v1/keys/:keyId/usage?after=2024-01-01T00:00:00Z&before=2024-01-31T23:59:59Z&limit=100
 ```
 
 ### Get usage aggregation
 
 ```
-GET /v1/keys/:keyId/usage/aggregate?from=2024-01-01T00:00:00Z&to=2024-01-31T23:59:59Z&granularity=daily
+GET /v1/keys/:keyId/usage/aggregate?after=2024-01-01T00:00:00Z&before=2024-01-31T23:59:59Z&period=daily
 ```
+
+`period` is `hourly`, `daily` or `monthly`, and `daily` if you leave it out.
 
 ### List tenant usage
 
 ```
-GET /v1/usage?from=2024-01-01T00:00:00Z&to=2024-01-31T23:59:59Z&limit=1000
+GET /v1/usage?after=2024-01-01T00:00:00Z&before=2024-01-31T23:59:59Z&period=daily
 ```
+
+Answers the same aggregates, summed over every key of the tenant.
 
 ## Rotations
 

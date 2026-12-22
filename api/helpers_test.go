@@ -123,18 +123,12 @@ func send(t *testing.T, h http.Handler, method, path string, body any, want int,
 	return rec
 }
 
-// policyBody and scopeBody fill every field with a value: forge's binder
-// treats a field without an optional tag as required and an empty string as
-// missing.
 func policyBody(name string, allowed ...string) map[string]any {
-	return map[string]any{
-		"name": name, "description": "d", "rate_limit_window": "1m", "max_key_lifetime": "90d",
-		"rotation_period": "30d", "grace_period": "1h", "allowed_scopes": allowed,
-	}
+	return map[string]any{"name": name, "allowed_scopes": allowed}
 }
 
 func scopeBody(name, parent string) map[string]any {
-	return map[string]any{"name": name, "description": "d", "parent": parent}
+	return map[string]any{"name": name, "parent": parent}
 }
 
 func createdID(t *testing.T, rec *httptest.ResponseRecorder) string {
@@ -142,9 +136,7 @@ func createdID(t *testing.T, rec *httptest.ResponseRecorder) string {
 	var out struct {
 		ID string `json:"id"`
 	}
-	// Decode only the first value: the create handlers write the JSON body
-	// themselves and also return it, so forge writes it a second time.
-	if err := json.NewDecoder(rec.Body).Decode(&out); err != nil || out.ID == "" {
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || out.ID == "" {
 		t.Fatalf("no id in %s (%v)", rec.Body.String(), err)
 	}
 	return out.ID
@@ -156,18 +148,18 @@ func TestCreateAnswersConflictForTakenNames(t *testing.T) {
 	send(t, h, http.MethodPost, "/v1/policies", policyBody("standard"), http.StatusCreated, "first policy")
 	send(t, h, http.MethodPost, "/v1/policies", policyBody("standard"), http.StatusConflict, "duplicate policy")
 
-	send(t, h, http.MethodPost, "/v1/scopes", scopeBody("read", "root"), http.StatusCreated, "first scope")
-	send(t, h, http.MethodPost, "/v1/scopes", scopeBody("read", "root"), http.StatusConflict, "duplicate scope")
+	send(t, h, http.MethodPost, "/v1/scopes", scopeBody("read", ""), http.StatusCreated, "first scope")
+	send(t, h, http.MethodPost, "/v1/scopes", scopeBody("read", ""), http.StatusConflict, "duplicate scope")
 }
 
 func TestDeleteScopeAnswersConflictWhileInUse(t *testing.T) {
 	h := newTestHandler(t)
 
-	parentID := createdID(t, send(t, h, http.MethodPost, "/v1/scopes", scopeBody("read", "root"), http.StatusCreated, "parent scope"))
+	parentID := createdID(t, send(t, h, http.MethodPost, "/v1/scopes", scopeBody("read", ""), http.StatusCreated, "parent scope"))
 	send(t, h, http.MethodPost, "/v1/scopes", scopeBody("read:users", "read"), http.StatusCreated, "child scope")
 	send(t, h, http.MethodDelete, "/v1/scopes/"+parentID, nil, http.StatusConflict, "delete parent")
 
-	allowedID := createdID(t, send(t, h, http.MethodPost, "/v1/scopes", scopeBody("write", "root"), http.StatusCreated, "allowed scope"))
+	allowedID := createdID(t, send(t, h, http.MethodPost, "/v1/scopes", scopeBody("write", ""), http.StatusCreated, "allowed scope"))
 	send(t, h, http.MethodPost, "/v1/policies", policyBody("writers", "write"), http.StatusCreated, "policy")
 	send(t, h, http.MethodDelete, "/v1/scopes/"+allowedID, nil, http.StatusConflict, "delete allowed scope")
 }

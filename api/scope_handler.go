@@ -25,10 +25,10 @@ func (a *API) createScope(ctx forge.Context, req *CreateScopeRequest) (*ScopeRes
 	}
 
 	resp := toScopeResponse(sc)
-	return resp, ctx.JSON(http.StatusCreated, resp)
+	return nil, ctx.JSON(http.StatusCreated, resp)
 }
 
-func (a *API) listScopes(ctx forge.Context, req *ListScopesRequest) ([]*ScopeResponse, error) {
+func (a *API) listScopes(ctx forge.Context, req *ListScopesRequest) (*[]*ScopeResponse, error) {
 	scopes, err := a.eng.ListScopes(callerContext(ctx), &scope.ListFilter{
 		Parent: req.Parent,
 		Limit:  defaultLimit(req.Limit),
@@ -38,11 +38,7 @@ func (a *API) listScopes(ctx forge.Context, req *ListScopesRequest) ([]*ScopeRes
 		return nil, fmt.Errorf("list scopes: %w", err)
 	}
 
-	resp := make([]*ScopeResponse, len(scopes))
-	for i, s := range scopes {
-		resp[i] = toScopeResponse(s)
-	}
-	return resp, ctx.JSON(http.StatusOK, resp)
+	return listOf(scopes, toScopeResponse), nil
 }
 
 func (a *API) deleteScope(ctx forge.Context, _ *DeleteScopeRequest) (*struct{}, error) {

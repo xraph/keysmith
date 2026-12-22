@@ -36,7 +36,7 @@ func (a *API) createPolicy(ctx forge.Context, req *CreatePolicyRequest) (*Policy
 	}
 
 	resp := toPolicyResponse(pol)
-	return resp, ctx.JSON(http.StatusCreated, resp)
+	return nil, ctx.JSON(http.StatusCreated, resp)
 }
 
 func (a *API) getPolicy(ctx forge.Context, _ *GetPolicyRequest) (*PolicyResponse, error) {
@@ -50,11 +50,10 @@ func (a *API) getPolicy(ctx forge.Context, _ *GetPolicyRequest) (*PolicyResponse
 		return nil, mapStoreError(err)
 	}
 
-	resp := toPolicyResponse(pol)
-	return resp, ctx.JSON(http.StatusOK, resp)
+	return toPolicyResponse(pol), nil
 }
 
-func (a *API) listPolicies(ctx forge.Context, req *ListPoliciesRequest) ([]*PolicyResponse, error) {
+func (a *API) listPolicies(ctx forge.Context, req *ListPoliciesRequest) (*[]*PolicyResponse, error) {
 	policies, err := a.eng.ListPolicies(callerContext(ctx), &policy.ListFilter{
 		Limit:  defaultLimit(req.Limit),
 		Offset: req.Offset,
@@ -63,11 +62,7 @@ func (a *API) listPolicies(ctx forge.Context, req *ListPoliciesRequest) ([]*Poli
 		return nil, fmt.Errorf("list policies: %w", err)
 	}
 
-	resp := make([]*PolicyResponse, len(policies))
-	for i, p := range policies {
-		resp[i] = toPolicyResponse(p)
-	}
-	return resp, ctx.JSON(http.StatusOK, resp)
+	return listOf(policies, toPolicyResponse), nil
 }
 
 func (a *API) updatePolicy(ctx forge.Context, req *UpdatePolicyRequest) (*PolicyResponse, error) {
@@ -100,8 +95,7 @@ func (a *API) updatePolicy(ctx forge.Context, req *UpdatePolicyRequest) (*Policy
 		return nil, mapStoreError(err)
 	}
 
-	resp := toPolicyResponse(pol)
-	return resp, ctx.JSON(http.StatusOK, resp)
+	return toPolicyResponse(pol), nil
 }
 
 func (a *API) deletePolicy(ctx forge.Context, _ *DeletePolicyRequest) (*struct{}, error) {
