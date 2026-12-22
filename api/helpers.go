@@ -3,7 +3,10 @@ package api
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/xraph/forge"
@@ -60,6 +63,17 @@ func mapStoreError(err error) error {
 	}
 }
 
+// listOf maps rows to their API shape. It returns a pointer because forge
+// refuses to register a handler whose response type isn't one; the body is
+// still a JSON array, and an empty one for no rows.
+func listOf[T, R any](rows []T, toResponse func(T) R) *[]R {
+	out := make([]R, len(rows))
+	for i, row := range rows {
+		out[i] = toResponse(row)
+	}
+	return &out
+}
+
 func defaultLimit(limit int) int {
 	if limit <= 0 {
 		return 50
@@ -70,52 +84,76 @@ func defaultLimit(limit int) int {
 	return limit
 }
 
-func parseTime(s string) *time.Time {
+// timeRange reads the after and before query parameters. One that does not
+// parse is a 400: dropping it would answer with rows the caller asked to
+// leave out.
+func timeRange(after, before string) (from, to *time.Time, err error) {
+	if from, err = timeParam("after", after); err != nil {
+		return nil, nil, err
+	}
+	if to, err = timeParam("before", before); err != nil {
+		return nil, nil, err
+	}
+	return from, to, nil
+}
+
+func timeParam(name, s string) (*time.Time, error) {
 	if s == "" {
-		return nil
+		return nil, nil //nolint:nilnil // no value and no error is a parameter left out
 	}
 	t, err := time.Parse(time.RFC3339, s)
 	if err != nil {
-		return nil
+		return nil, forge.BadRequest(name + " must be an RFC 3339 timestamp such as 2024-01-31T23:59:59Z")
 	}
-	return &t
+	return &t, nil
 }
 
-func parseDuration(s string) time.Duration {
+// durationParam reads a duration field: a Go duration, or whole days or weeks
+// as in 30d and 2w. An empty string is zero. One that does not parse, is
+// negative or is too long to hold is a 400: reading it as zero would lift the
+// limit the caller asked for.
+func durationParam(name, s string) (time.Duration, error) {
 	if s == "" {
-		return 0
+		return 0, nil
 	}
-	d, err := time.ParseDuration(s)
-	if err == nil {
-		return d
+	if d, err := time.ParseDuration(s); err == nil && d >= 0 {
+		return d, nil
 	}
-	// Handle "30d", "90d", "2w" style durations.
-	if len(s) > 1 {
-		val := s[:len(s)-1]
-		switch s[len(s)-1] {
-		case 'd':
-			var days int
-			if err := parseIntFromString(val, &days); err == nil {
-				return time.Duration(days) * 24 * time.Hour
-			}
-		case 'w':
-			var weeks int
-			if err := parseIntFromString(val, &weeks); err == nil {
-				return time.Duration(weeks) * 7 * 24 * time.Hour
-			}
+	for suffix, unit := range map[string]time.Duration{"d": 24 * time.Hour, "w": 7 * 24 * time.Hour} {
+		count, ok := strings.CutSuffix(s, suffix)
+		if !ok {
+			continue
+		}
+		n, err := strconv.ParseInt(count, 10, 64)
+		if err == nil && n >= 0 && n <= math.MaxInt64/int64(unit) {
+			return time.Duration(n) * unit, nil
 		}
 	}
-	return 0
+	return 0, forge.BadRequest(name + " must be a duration such as 90s, 24h, 30d or 0s")
 }
 
-func parseIntFromString(s string, out *int) error {
-	n := 0
-	for _, c := range s {
-		if c < '0' || c > '9' {
-			return errors.New("not a number")
+// policyDurations are the duration fields that creating and updating a policy
+// share.
+type policyDurations struct {
+	rateLimitWindow, maxKeyLifetime, rotationPeriod, gracePeriod time.Duration
+}
+
+func parsePolicyDurations(rateLimitWindow, maxKeyLifetime, rotationPeriod, gracePeriod string) (policyDurations, error) {
+	var d policyDurations
+	for _, f := range []struct {
+		name, value string
+		dst         *time.Duration
+	}{
+		{"rate_limit_window", rateLimitWindow, &d.rateLimitWindow},
+		{"max_key_lifetime", maxKeyLifetime, &d.maxKeyLifetime},
+		{"rotation_period", rotationPeriod, &d.rotationPeriod},
+		{"grace_period", gracePeriod, &d.gracePeriod},
+	} {
+		parsed, err := durationParam(f.name, f.value)
+		if err != nil {
+			return policyDurations{}, err
 		}
-		n = n*10 + int(c-'0')
+		*f.dst = parsed
 	}
-	*out = n
-	return nil
+	return d, nil
 }

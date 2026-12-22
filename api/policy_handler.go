@@ -12,31 +12,36 @@ import (
 )
 
 func (a *API) createPolicy(ctx forge.Context, req *CreatePolicyRequest) (*PolicyResponse, error) {
+	durations, err := parsePolicyDurations(req.RateLimitWindow, req.MaxKeyLifetime, req.RotationPeriod, req.GracePeriod)
+	if err != nil {
+		return nil, err
+	}
+
 	pol := &policy.Policy{
 		ID:              id.NewPolicyID(),
 		Name:            req.Name,
 		Description:     req.Description,
 		RateLimit:       req.RateLimit,
-		RateLimitWindow: parseDuration(req.RateLimitWindow),
+		RateLimitWindow: durations.rateLimitWindow,
 		BurstLimit:      req.BurstLimit,
 		AllowedScopes:   req.AllowedScopes,
 		AllowedIPs:      req.AllowedIPs,
 		AllowedOrigins:  req.AllowedOrigins,
-		MaxKeyLifetime:  parseDuration(req.MaxKeyLifetime),
-		RotationPeriod:  parseDuration(req.RotationPeriod),
-		GracePeriod:     parseDuration(req.GracePeriod),
+		MaxKeyLifetime:  durations.maxKeyLifetime,
+		RotationPeriod:  durations.rotationPeriod,
+		GracePeriod:     durations.gracePeriod,
 		DailyQuota:      req.DailyQuota,
 		MonthlyQuota:    req.MonthlyQuota,
 		CreatedAt:       time.Now(),
 		UpdatedAt:       time.Now(),
 	}
 
-	if err := a.eng.CreatePolicy(callerContext(ctx), pol); err != nil {
+	if err = a.eng.CreatePolicy(callerContext(ctx), pol); err != nil {
 		return nil, mapStoreError(err)
 	}
 
 	resp := toPolicyResponse(pol)
-	return resp, ctx.JSON(http.StatusCreated, resp)
+	return nil, ctx.JSON(http.StatusCreated, resp)
 }
 
 func (a *API) getPolicy(ctx forge.Context, _ *GetPolicyRequest) (*PolicyResponse, error) {
@@ -50,11 +55,10 @@ func (a *API) getPolicy(ctx forge.Context, _ *GetPolicyRequest) (*PolicyResponse
 		return nil, mapStoreError(err)
 	}
 
-	resp := toPolicyResponse(pol)
-	return resp, ctx.JSON(http.StatusOK, resp)
+	return toPolicyResponse(pol), nil
 }
 
-func (a *API) listPolicies(ctx forge.Context, req *ListPoliciesRequest) ([]*PolicyResponse, error) {
+func (a *API) listPolicies(ctx forge.Context, req *ListPoliciesRequest) (*[]*PolicyResponse, error) {
 	policies, err := a.eng.ListPolicies(callerContext(ctx), &policy.ListFilter{
 		Limit:  defaultLimit(req.Limit),
 		Offset: req.Offset,
@@ -63,17 +67,18 @@ func (a *API) listPolicies(ctx forge.Context, req *ListPoliciesRequest) ([]*Poli
 		return nil, fmt.Errorf("list policies: %w", err)
 	}
 
-	resp := make([]*PolicyResponse, len(policies))
-	for i, p := range policies {
-		resp[i] = toPolicyResponse(p)
-	}
-	return resp, ctx.JSON(http.StatusOK, resp)
+	return listOf(policies, toPolicyResponse), nil
 }
 
 func (a *API) updatePolicy(ctx forge.Context, req *UpdatePolicyRequest) (*PolicyResponse, error) {
 	polID, err := id.ParsePolicyID(ctx.Param("policyId"))
 	if err != nil {
 		return nil, forge.BadRequest(fmt.Sprintf("invalid policy ID: %v", err))
+	}
+
+	durations, err := parsePolicyDurations(req.RateLimitWindow, req.MaxKeyLifetime, req.RotationPeriod, req.GracePeriod)
+	if err != nil {
+		return nil, err
 	}
 
 	pol, err := a.eng.GetPolicy(callerContext(ctx), polID)
@@ -84,14 +89,14 @@ func (a *API) updatePolicy(ctx forge.Context, req *UpdatePolicyRequest) (*Policy
 	pol.Name = req.Name
 	pol.Description = req.Description
 	pol.RateLimit = req.RateLimit
-	pol.RateLimitWindow = parseDuration(req.RateLimitWindow)
+	pol.RateLimitWindow = durations.rateLimitWindow
 	pol.BurstLimit = req.BurstLimit
 	pol.AllowedScopes = req.AllowedScopes
 	pol.AllowedIPs = req.AllowedIPs
 	pol.AllowedOrigins = req.AllowedOrigins
-	pol.MaxKeyLifetime = parseDuration(req.MaxKeyLifetime)
-	pol.RotationPeriod = parseDuration(req.RotationPeriod)
-	pol.GracePeriod = parseDuration(req.GracePeriod)
+	pol.MaxKeyLifetime = durations.maxKeyLifetime
+	pol.RotationPeriod = durations.rotationPeriod
+	pol.GracePeriod = durations.gracePeriod
 	pol.DailyQuota = req.DailyQuota
 	pol.MonthlyQuota = req.MonthlyQuota
 	pol.UpdatedAt = time.Now()
@@ -100,8 +105,7 @@ func (a *API) updatePolicy(ctx forge.Context, req *UpdatePolicyRequest) (*Policy
 		return nil, mapStoreError(err)
 	}
 
-	resp := toPolicyResponse(pol)
-	return resp, ctx.JSON(http.StatusOK, resp)
+	return toPolicyResponse(pol), nil
 }
 
 func (a *API) deletePolicy(ctx forge.Context, _ *DeletePolicyRequest) (*struct{}, error) {

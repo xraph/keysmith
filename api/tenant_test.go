@@ -31,8 +31,12 @@ func as(ctx context.Context, h http.Handler, method, path, body string) *httptes
 	return rec
 }
 
+// withParam fills in a route's :keyId.
+func withParam(route, keyID string) string {
+	return strings.Replace(route, ":keyId", keyID, 1)
+}
+
 type tenantFixture struct {
-	api   *API
 	h     http.Handler
 	owner context.Context
 	kid   string
@@ -54,9 +58,8 @@ func newTenantFixture(t *testing.T) tenantFixture {
 	_, err = eng.RotateKey(ctx, k.Key.ID, rotation.ReasonManual)
 	require.NoError(t, err)
 	require.NoError(t, eng.RecordUsage(ctx, &usage.Record{KeyID: k.Key.ID, TenantID: "t1", StatusCode: 200}))
-	a := New(eng, nil)
 	return tenantFixture{
-		api: a, h: a.Handler(), owner: ctx,
+		h: New(eng, nil).Handler(), owner: ctx,
 		kid: k.Key.ID.String(), pid: pol.ID.String(), sid: sc.ID.String(),
 	}
 }
@@ -106,61 +109,30 @@ func TestHTTPByIDRoutesHideOtherTenants(t *testing.T) {
 	}
 }
 
-// Mounted by hand: RegisterRoutes serves this handler, but forge's binder
-// doesn't read the embedded CreatePolicyRequest and answers every body 400.
 func TestHTTPUpdatePolicyHidesOtherTenants(t *testing.T) {
 	f := newTenantFixture(t)
-	router := forge.NewRouter()
-	require.NoError(t, router.PUT("/policies/:policyId", func(c forge.Context) error {
-		_, err := f.api.updatePolicy(c, &UpdatePolicyRequest{CreatePolicyRequest: CreatePolicyRequest{Name: "std", RateLimit: 9}})
-		return err
-	}))
-	h := router.Handler()
+	const body = `{"name":"std","rate_limit":9}`
 	for who, ctx := range strangers() {
-		foreign := as(ctx, h, http.MethodPut, "/policies/"+f.pid, "")
-		missing := as(ctx, h, http.MethodPut, "/policies/"+id.NewPolicyID().String(), "")
+		foreign := as(ctx, f.h, http.MethodPut, "/v1/policies/"+f.pid, body)
+		missing := as(ctx, f.h, http.MethodPut, "/v1/policies/"+id.NewPolicyID().String(), body)
 		assert.Equal(t, http.StatusNotFound, foreign.Code, "%s: %s", who, foreign.Body)
 		assert.Equal(t, missing.Body.String(), foreign.Body.String(), who)
 	}
-	rec := as(f.owner, h, http.MethodPut, "/policies/"+f.pid, "")
+	rec := as(f.owner, f.h, http.MethodPut, "/v1/policies/"+f.pid, body)
 	assert.Equal(t, http.StatusOK, rec.Code, rec.Body)
 }
 
-// The list handlers are mounted here by hand: they return slices, which
-// forge's router refuses to register, so RegisterRoutes doesn't serve them.
-func TestHTTPListHandlersStayInsideTheTenant(t *testing.T) {
+func TestHTTPListRoutesStayInsideTheTenant(t *testing.T) {
 	f := newTenantFixture(t)
-	router := forge.NewRouter()
-	handlers := map[string]func(forge.Context) error{
-		"/keys":     func(c forge.Context) error { _, err := f.api.listKeys(c, &ListKeysRequest{}); return err },
-		"/policies": func(c forge.Context) error { _, err := f.api.listPolicies(c, &ListPoliciesRequest{}); return err },
-		"/scopes":   func(c forge.Context) error { _, err := f.api.listScopes(c, &ListScopesRequest{}); return err },
-		"/usage":    func(c forge.Context) error { _, err := f.api.listUsage(c, &ListUsageRequest{}); return err },
-		"/keys/:keyId/usage": func(c forge.Context) error {
-			_, err := f.api.getKeyUsage(c, &GetKeyUsageRequest{})
-			return err
-		},
-		"/keys/:keyId/usage/aggregate": func(c forge.Context) error {
-			_, err := f.api.getKeyUsageAggregate(c, &GetKeyUsageAggregateRequest{})
-			return err
-		},
-		"/keys/:keyId/rotations": func(c forge.Context) error {
-			_, err := f.api.listRotations(c, &ListRotationsRequest{})
-			return err
-		},
-	}
-	for path, handler := range handlers {
-		require.NoError(t, router.GET(path, handler), path)
-	}
-	h := router.Handler()
 	rows := func(ctx context.Context, path string) int {
-		rec := as(ctx, h, http.MethodGet, strings.Replace(path, ":keyId", f.kid, 1), "")
+		rec := as(ctx, f.h, http.MethodGet, path, "")
 		require.Equal(t, http.StatusOK, rec.Code, "%s: %s", path, rec.Body)
 		var out []json.RawMessage
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &out), path)
 		return len(out)
 	}
-	for path := range handlers {
+	for _, route := range listRoutes {
+		path := withParam(route, f.kid)
 		assert.Equal(t, 1, rows(f.owner, path), "%s by the owner", path)
 		for who, ctx := range strangers() {
 			assert.Equal(t, 0, rows(ctx, path), "%s by %s", path, who)
