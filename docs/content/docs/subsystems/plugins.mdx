@@ -61,6 +61,8 @@ func (s *SlackNotifier) OnKeyRevoked(ctx context.Context, k *key.Key, reason str
 | Policy deleted | `plugin.PolicyDeleted` | `OnPolicyDeleted(ctx, id.PolicyID) error` |
 | Shutdown | `plugin.Shutdown` | `OnShutdown(ctx) error` |
 
+The string `OnKeyValidationFailed` gets is a hint that's safe to log, never the raw key: the prefix, the environment and the last four characters (`sk_live_…a3f8`), or less when the input doesn't look like a key. The last four match the key's `Hint`.
+
 Hooks run in the order you registered them. When one returns an error, the hooks after it don't run for that event, and the operation that fired it carries on as if nothing happened. Only `OnShutdown`'s error comes back to you, from `Stop`. You can still see the others: each one adds to `keysmith_hook_errors_total` and leaves a `hook failed` event on the current span, if there is one (see [observability](/docs/subsystems/observability)).
 
 ## Built-in plugins

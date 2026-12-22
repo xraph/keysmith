@@ -126,7 +126,7 @@ func (p *myPlugin) OnKeyRevoked(ctx context.Context, k *key.Key, reason string) 
 | `KeyCreated` | `OnKeyCreated(ctx, key)` | Key successfully created |
 | `KeyCreateFailed` | `OnKeyCreateFailed(ctx, key, err)` | Key creation fails |
 | `KeyValidated` | `OnKeyValidated(ctx, key)` | Key passes validation |
-| `KeyValidationFailed` | `OnKeyValidationFailed(ctx, rawKey, err)` | Key validation fails |
+| `KeyValidationFailed` | `OnKeyValidationFailed(ctx, keyHint, err)` | Key validation fails |
 | `KeyRotated` | `OnKeyRotated(ctx, key, record)` | Key is rotated |
 | `KeyRevoked` | `OnKeyRevoked(ctx, key, reason)` | Key is permanently revoked |
 | `KeySuspended` | `OnKeySuspended(ctx, key)` | Key is temporarily suspended |
