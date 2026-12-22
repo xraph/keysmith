@@ -107,6 +107,7 @@ func scopesCreateHandler(deps Deps) func(context.Context, scopesCreateRequest, d
 		if err != nil {
 			return scopesCreateResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		app, err := appFrom(p, deps)
 		if err != nil {
 			return scopesCreateResponse{}, err
@@ -199,6 +200,7 @@ func scopesDeleteHandler(deps Deps) func(context.Context, scopesDeleteRequest, d
 		if err != nil {
 			return scopesDeleteResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		sc, err := loadScopeForTenant(ctx, deps, tenant, in.ID, intent)
 		if err != nil {
 			return scopesDeleteResponse{}, err

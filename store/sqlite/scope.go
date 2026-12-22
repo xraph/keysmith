@@ -89,7 +89,7 @@ func (s *scopeStore) List(ctx context.Context, filter *scope.ListFilter) ([]*sco
 	q := s.sdb.NewSelect(&models).OrderExpr("name ASC, id ASC")
 
 	if filter != nil {
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			q = q.Where("tenant_id = ?", filter.TenantID)
 		}
 		if filter.Parent != "" {

@@ -3,47 +3,20 @@ package keysmith
 import (
 	"context"
 
-	"github.com/xraph/forge"
+	"github.com/xraph/keysmith/internal/tenantctx"
 )
-
-type tenantScope struct {
-	appID    string
-	tenantID string
-}
-
-type ctxKeyApp struct{}
-type ctxKeyTenant struct{}
 
 // WithTenant sets the tenant scope on the context for standalone usage
 // (without Forge). This is the non-Forge equivalent of forge.Scope.
+//
+// Once a context carries a tenant, from here or from a forge.Scope, the
+// engine keeps every management call inside it: a key, policy or scope of
+// another tenant reads as not found, and lists leave it out. An empty
+// tenantID (or a Scope without an org) reaches only rows without a tenant.
+//
+// A context that carries neither is not checked. That is for trusted
+// in-process code such as a scheduled job, so never pass the engine a request
+// context you haven't put a tenant on.
 func WithTenant(ctx context.Context, appID, tenantID string) context.Context {
-	ctx = context.WithValue(ctx, ctxKeyApp{}, appID)
-	ctx = context.WithValue(ctx, ctxKeyTenant{}, tenantID)
-	return ctx
-}
-
-// scopeFromContext extracts tenant scope from forge.Scope or standalone context.
-// Falls back to explicit tenant if Forge scope is not set (standalone mode).
-func scopeFromContext(ctx context.Context) tenantScope {
-	fscope, ok := forge.ScopeFrom(ctx)
-	if ok {
-		return tenantScope{
-			appID:    fscope.AppID(),
-			tenantID: fscope.OrgID(),
-		}
-	}
-	return tenantScope{
-		appID:    appIDFromContext(ctx),
-		tenantID: tenantIDFromContext(ctx),
-	}
-}
-
-func appIDFromContext(ctx context.Context) string {
-	v, _ := ctx.Value(ctxKeyApp{}).(string)
-	return v
-}
-
-func tenantIDFromContext(ctx context.Context) string {
-	v, _ := ctx.Value(ctxKeyTenant{}).(string)
-	return v
+	return tenantctx.With(ctx, appID, tenantID)
 }

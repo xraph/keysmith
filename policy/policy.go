@@ -36,6 +36,9 @@ type Policy struct {
 // ListFilter contains filters for listing policies.
 type ListFilter struct {
 	TenantID string `json:"tenant_id,omitempty"`
-	Limit    int    `json:"limit,omitempty"`
-	Offset   int    `json:"offset,omitempty"`
+	// NoTenant asks for only the rows without a tenant. An empty TenantID on
+	// its own matches every tenant's rows. Ignored when TenantID is set.
+	NoTenant bool `json:"no_tenant,omitempty"`
+	Limit    int  `json:"limit,omitempty"`
+	Offset   int  `json:"offset,omitempty"`
 }

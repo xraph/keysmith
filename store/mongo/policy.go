@@ -85,7 +85,7 @@ func (s *policyStore) List(ctx context.Context, filter *policy.ListFilter) ([]*p
 
 	f := bson.M{}
 	if filter != nil {
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			f["tenant_id"] = filter.TenantID
 		}
 	}
@@ -121,7 +121,7 @@ func (s *policyStore) List(ctx context.Context, filter *policy.ListFilter) ([]*p
 func (s *policyStore) Count(ctx context.Context, filter *policy.ListFilter) (int64, error) {
 	f := bson.M{}
 	if filter != nil {
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			f["tenant_id"] = filter.TenantID
 		}
 	}

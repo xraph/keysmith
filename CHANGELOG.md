@@ -1,0 +1,20 @@
+# Changelog
+
+Notes for changes that need more than a commit subject. Every release's full commit list is on [GitHub](https://github.com/xraph/keysmith/releases).
+
+## Unreleased
+
+### Security
+
+- **Tenants could reach each other's keys, policies and scopes by ID.** The engine loaded a row by ID and never compared its tenant with the caller's, so anyone who could call the admin API with a key's ID could read, suspend, revoke or rotate it, and rotating returns a working raw key. `GetKey`, `RotateKey`, `RevokeKey`, `EndGrace`, `SuspendKey`, `ReactivateKey`, `AssignScopes`, `RemoveScopes`, `GetPolicy`, `UpdatePolicy`, `DeletePolicy` and `DeleteScope` now answer another tenant's row with the same not-found error a missing one gets, and `CreateKey` does so for another tenant's policy. `ListKeys`, `ListPolicies`, `ListScopes`, `ListRotations`, `QueryUsage` and `AggregateUsage` stay inside the caller's tenant.
+- **Raw keys were passed to `KeyValidationFailed` hooks.** A hook that logged its input wrote the secret to the logs, and a suspended key works again once it's reactivated. Hooks now get a hint such as `sk_live_…a3f8`. If a hook of yours logged that argument, treat the keys in those logs as exposed and rotate them.
+
+### Changed
+
+- The caller's tenant is the one on the context, from `forge.Scope` or `keysmith.WithTenant`. A context that names an empty tenant (a Scope without an org, for example) reaches only rows without a tenant. A context that carries neither isn't checked, so scheduled jobs and other in-process code keep working. The HTTP API never counts as unchecked: a request without a tenant reaches only rows without one.
+- A policy created without a tenant can no longer be attached to a tenant's key from a context that carries that tenant.
+- `OnKeyValidationFailed(ctx, string, error)` keeps its signature, but the string is the hint. A hook that hashed or compared the raw key has to change.
+- `UpdatePolicy` ignores `pol.TenantID` when the context carries a tenant, so an update can't move a policy.
+- `RemoveScopes` returns `ErrKeyNotFound` for a missing key on every backend. Only mongo did before.
+- The create and rotate routes answer known errors with their own status, such as 404 for a missing key, where they used to answer 500.
+- The list filters have a new `NoTenant` field that asks for only the rows without a tenant. If you wrote your own store, honour it in `List`, `Count`, `Query` and `Aggregate`. Until you do, the engine drops the other rows from what your store returns, so a page can come back short.

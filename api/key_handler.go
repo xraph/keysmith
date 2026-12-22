@@ -31,9 +31,9 @@ func (a *API) createKey(ctx forge.Context, req *CreateKeyRequest) (*KeyCreateRes
 		input.PolicyID = &polID
 	}
 
-	result, err := a.eng.CreateKey(ctx.Context(), input)
+	result, err := a.eng.CreateKey(callerContext(ctx), input)
 	if err != nil {
-		return nil, fmt.Errorf("create key: %w", err)
+		return nil, mapStoreError(err)
 	}
 
 	resp := &KeyCreateResponse{
@@ -49,7 +49,7 @@ func (a *API) getKey(ctx forge.Context, _ *GetKeyRequest) (*KeyResponse, error) 
 		return nil, forge.BadRequest(fmt.Sprintf("invalid key ID: %v", err))
 	}
 
-	k, err := a.eng.GetKey(ctx.Context(), keyID)
+	k, err := a.eng.GetKey(callerContext(ctx), keyID)
 	if err != nil {
 		return nil, mapStoreError(err)
 	}
@@ -59,7 +59,7 @@ func (a *API) getKey(ctx forge.Context, _ *GetKeyRequest) (*KeyResponse, error) 
 }
 
 func (a *API) listKeys(ctx forge.Context, req *ListKeysRequest) ([]*KeyResponse, error) {
-	keys, err := a.eng.ListKeys(ctx.Context(), &key.ListFilter{
+	keys, err := a.eng.ListKeys(callerContext(ctx), &key.ListFilter{
 		Environment: key.Environment(req.Environment),
 		State:       key.State(req.State),
 		Limit:       defaultLimit(req.Limit),
@@ -82,7 +82,7 @@ func (a *API) deleteKey(ctx forge.Context, _ *DeleteKeyRequest) (*struct{}, erro
 		return nil, forge.BadRequest(fmt.Sprintf("invalid key ID: %v", err))
 	}
 
-	if err := a.eng.RevokeKey(ctx.Context(), keyID, "deleted via API"); err != nil {
+	if err := a.eng.RevokeKey(callerContext(ctx), keyID, "deleted via API"); err != nil {
 		return nil, mapStoreError(err)
 	}
 
@@ -95,9 +95,9 @@ func (a *API) rotateKey(ctx forge.Context, req *RotateKeyRequest) (*KeyCreateRes
 		return nil, forge.BadRequest(fmt.Sprintf("invalid key ID: %v", err))
 	}
 
-	result, err := a.eng.RotateKey(ctx.Context(), keyID, rotation.Reason(req.Reason))
+	result, err := a.eng.RotateKey(callerContext(ctx), keyID, rotation.Reason(req.Reason))
 	if err != nil {
-		return nil, fmt.Errorf("rotate key: %w", err)
+		return nil, mapStoreError(err)
 	}
 
 	resp := &KeyCreateResponse{
@@ -113,7 +113,7 @@ func (a *API) revokeKey(ctx forge.Context, req *RevokeKeyRequest) (*struct{}, er
 		return nil, forge.BadRequest(fmt.Sprintf("invalid key ID: %v", err))
 	}
 
-	if err := a.eng.RevokeKey(ctx.Context(), keyID, req.Reason); err != nil {
+	if err := a.eng.RevokeKey(callerContext(ctx), keyID, req.Reason); err != nil {
 		return nil, mapStoreError(err)
 	}
 
@@ -126,7 +126,7 @@ func (a *API) suspendKey(ctx forge.Context, _ *SuspendKeyRequest) (*struct{}, er
 		return nil, forge.BadRequest(fmt.Sprintf("invalid key ID: %v", err))
 	}
 
-	if err := a.eng.SuspendKey(ctx.Context(), keyID); err != nil {
+	if err := a.eng.SuspendKey(callerContext(ctx), keyID); err != nil {
 		return nil, mapStoreError(err)
 	}
 
@@ -139,7 +139,7 @@ func (a *API) reactivateKey(ctx forge.Context, _ *ReactivateKeyRequest) (*struct
 		return nil, forge.BadRequest(fmt.Sprintf("invalid key ID: %v", err))
 	}
 
-	if err := a.eng.ReactivateKey(ctx.Context(), keyID); err != nil {
+	if err := a.eng.ReactivateKey(callerContext(ctx), keyID); err != nil {
 		return nil, mapStoreError(err)
 	}
 

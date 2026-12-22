@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/xraph/keysmith/id"
+	"github.com/xraph/keysmith/internal/tenantctx"
 	"github.com/xraph/keysmith/key"
 	"github.com/xraph/keysmith/plugin"
 	"github.com/xraph/keysmith/policy"
@@ -85,9 +86,9 @@ func (e *Engine) CreateKey(ctx context.Context, input *CreateKeyInput) (*key.Cre
 }
 
 func (e *Engine) createKey(ctx context.Context, input *CreateKeyInput) (*key.CreateResult, error) {
-	sc := scopeFromContext(ctx)
-	tenantID := sc.tenantID
-	appID := sc.appID
+	sc := tenantctx.From(ctx)
+	tenantID := sc.TenantID
+	appID := sc.AppID
 	if tenantID == "" {
 		tenantID = input.TenantID
 	}
@@ -98,6 +99,9 @@ func (e *Engine) createKey(ctx context.Context, input *CreateKeyInput) (*key.Cre
 		pol, polErr = e.store.Policies().Get(ctx, *input.PolicyID)
 		if polErr != nil {
 			return nil, fmt.Errorf("get policy: %w", polErr)
+		}
+		if sc.Set && pol.TenantID != tenantID {
+			return nil, fmt.Errorf("get policy: %w", ErrPolicyNotFound)
 		}
 	}
 
@@ -418,7 +422,7 @@ func (e *Engine) RotateKey(ctx context.Context, keyID id.KeyID, reason rotation.
 }
 
 func (e *Engine) rotateKey(ctx context.Context, keyID id.KeyID, reason rotation.Reason, opts ...RotateOption) (*key.CreateResult, error) {
-	k, err := e.store.Keys().Get(ctx, keyID)
+	k, err := e.keyFor(ctx, keyID)
 	if err != nil {
 		return nil, fmt.Errorf("get key: %w", err)
 	}
@@ -529,7 +533,7 @@ func (e *Engine) RevokeKey(ctx context.Context, keyID id.KeyID, reason string) e
 }
 
 func (e *Engine) revokeKey(ctx context.Context, keyID id.KeyID, reason string) error {
-	k, err := e.store.Keys().Get(ctx, keyID)
+	k, err := e.keyFor(ctx, keyID)
 	if err != nil {
 		return fmt.Errorf("get key: %w", err)
 	}
@@ -560,7 +564,7 @@ func (e *Engine) revokeKey(ctx context.Context, keyID id.KeyID, reason string) e
 // EndGrace closes every open grace window on a key now, so every previous
 // key stops validating. It returns how many windows it closed.
 func (e *Engine) EndGrace(ctx context.Context, keyID id.KeyID) (int64, error) {
-	if _, err := e.store.Keys().Get(ctx, keyID); err != nil {
+	if _, err := e.keyFor(ctx, keyID); err != nil {
 		return 0, fmt.Errorf("get key: %w", err)
 	}
 	n, err := e.store.Rotations().EndGrace(ctx, keyID, time.Now())
@@ -583,7 +587,7 @@ func (e *Engine) SuspendKey(ctx context.Context, keyID id.KeyID) error {
 }
 
 func (e *Engine) suspendKey(ctx context.Context, keyID id.KeyID) error {
-	k, err := e.store.Keys().Get(ctx, keyID)
+	k, err := e.keyFor(ctx, keyID)
 	if err != nil {
 		return fmt.Errorf("get key: %w", err)
 	}
@@ -611,7 +615,7 @@ func (e *Engine) ReactivateKey(ctx context.Context, keyID id.KeyID) error {
 }
 
 func (e *Engine) reactivateKey(ctx context.Context, keyID id.KeyID) error {
-	k, err := e.store.Keys().Get(ctx, keyID)
+	k, err := e.keyFor(ctx, keyID)
 	if err != nil {
 		return fmt.Errorf("get key: %w", err)
 	}
@@ -627,14 +631,20 @@ func (e *Engine) reactivateKey(ctx context.Context, keyID id.KeyID) error {
 	return nil
 }
 
-// GetKey returns a key by ID.
+// GetKey returns a key by ID. A key of another tenant is ErrKeyNotFound, here
+// and in every other method that takes a key ID.
 func (e *Engine) GetKey(ctx context.Context, keyID id.KeyID) (*key.Key, error) {
-	return e.store.Keys().Get(ctx, keyID)
+	return e.keyFor(ctx, keyID)
 }
 
-// ListKeys returns keys matching the filter.
+// ListKeys returns keys matching the filter. A tenant on the context wins over
+// filter.TenantID, in this and every other list: naming another tenant there
+// returns nothing.
 func (e *Engine) ListKeys(ctx context.Context, filter *key.ListFilter) ([]*key.Key, error) {
-	return e.store.Keys().List(ctx, filter)
+	f := copyFilter(filter)
+	return listFor(ctx, &f.TenantID, &f.NoTenant,
+		func() ([]*key.Key, error) { return e.store.Keys().List(ctx, f) },
+		func(k *key.Key) string { return k.TenantID })
 }
 
 // ──────────────────────────────────────────────────
@@ -643,13 +653,13 @@ func (e *Engine) ListKeys(ctx context.Context, filter *key.ListFilter) ([]*key.K
 
 // CreatePolicy creates a new key policy.
 func (e *Engine) CreatePolicy(ctx context.Context, pol *policy.Policy) error {
-	sc := scopeFromContext(ctx)
-	if err := e.checkPolicyName(ctx, sc.tenantID, pol.Name, nil); err != nil {
+	sc := tenantctx.From(ctx)
+	if err := e.checkPolicyName(ctx, sc.TenantID, pol.Name, nil); err != nil {
 		return err
 	}
 	pol.ID = id.NewPolicyID()
-	pol.TenantID = sc.tenantID
-	pol.AppID = sc.appID
+	pol.TenantID = sc.TenantID
+	pol.AppID = sc.AppID
 	now := time.Now()
 	pol.CreatedAt = now
 	pol.UpdatedAt = now
@@ -660,13 +670,24 @@ func (e *Engine) CreatePolicy(ctx context.Context, pol *policy.Policy) error {
 	return nil
 }
 
-// GetPolicy returns a policy by ID.
+// GetPolicy returns a policy by ID. A policy of another tenant is
+// ErrPolicyNotFound.
 func (e *Engine) GetPolicy(ctx context.Context, polID id.PolicyID) (*policy.Policy, error) {
-	return e.store.Policies().Get(ctx, polID)
+	return e.policyFor(ctx, polID)
 }
 
-// UpdatePolicy updates an existing policy.
+// UpdatePolicy updates an existing policy. When the context carries a tenant,
+// a policy stored under another one is ErrPolicyNotFound whatever
+// pol.TenantID says, and pol.TenantID is set to the stored tenant, so an
+// update never moves a policy.
 func (e *Engine) UpdatePolicy(ctx context.Context, pol *policy.Policy) error {
+	if tenantctx.From(ctx).Set {
+		stored, err := e.policyFor(ctx, pol.ID)
+		if err != nil {
+			return fmt.Errorf("update policy: %w", err)
+		}
+		pol.TenantID = stored.TenantID
+	}
 	if err := e.checkPolicyName(ctx, pol.TenantID, pol.Name, &pol.ID); err != nil {
 		return err
 	}
@@ -702,6 +723,9 @@ func (e *Engine) checkPolicyName(ctx context.Context, tenantID, name string, sel
 // policy's ID after the delete. A key with RevokedAt set counts as revoked
 // whatever its State says, as it does everywhere else in the engine.
 func (e *Engine) DeletePolicy(ctx context.Context, polID id.PolicyID) error {
+	if _, err := e.policyFor(ctx, polID); err != nil {
+		return fmt.Errorf("delete policy: %w", err)
+	}
 	keys, err := e.store.Keys().ListByPolicy(ctx, polID)
 	if err != nil {
 		return fmt.Errorf("list keys by policy: %w", err)
@@ -720,7 +744,10 @@ func (e *Engine) DeletePolicy(ctx context.Context, polID id.PolicyID) error {
 
 // ListPolicies returns policies matching the filter.
 func (e *Engine) ListPolicies(ctx context.Context, filter *policy.ListFilter) ([]*policy.Policy, error) {
-	return e.store.Policies().List(ctx, filter)
+	f := copyFilter(filter)
+	return listFor(ctx, &f.TenantID, &f.NoTenant,
+		func() ([]*policy.Policy, error) { return e.store.Policies().List(ctx, f) },
+		func(p *policy.Policy) string { return p.TenantID })
 }
 
 // ──────────────────────────────────────────────────
@@ -729,23 +756,26 @@ func (e *Engine) ListPolicies(ctx context.Context, filter *policy.ListFilter) ([
 
 // CreateScope creates a permission scope.
 func (e *Engine) CreateScope(ctx context.Context, s *scope.Scope) error {
-	sc := scopeFromContext(ctx)
-	switch _, err := e.store.Scopes().GetByName(ctx, sc.tenantID, s.Name); {
+	sc := tenantctx.From(ctx)
+	switch _, err := e.store.Scopes().GetByName(ctx, sc.TenantID, s.Name); {
 	case err == nil:
 		return ErrScopeNameTaken
 	case !errors.Is(err, ErrScopeNotFound):
 		return fmt.Errorf("check scope name: %w", err)
 	}
 	s.ID = id.NewScopeID()
-	s.TenantID = sc.tenantID
-	s.AppID = sc.appID
+	s.TenantID = sc.TenantID
+	s.AppID = sc.AppID
 	s.CreatedAt = time.Now()
 	return e.store.Scopes().Create(ctx, s)
 }
 
 // ListScopes returns scopes for the tenant.
 func (e *Engine) ListScopes(ctx context.Context, filter *scope.ListFilter) ([]*scope.Scope, error) {
-	return e.store.Scopes().List(ctx, filter)
+	f := copyFilter(filter)
+	return listFor(ctx, &f.TenantID, &f.NoTenant,
+		func() ([]*scope.Scope, error) { return e.store.Scopes().List(ctx, f) },
+		func(s *scope.Scope) string { return s.TenantID })
 }
 
 // scopePolicyPage is how many policies DeleteScope reads per call while it
@@ -756,13 +786,13 @@ const scopePolicyPage = 100
 // it. It refuses with ErrScopeHasChildren while another scope in the same
 // tenant names it as its parent, then with ErrScopeAllowedByPolicy while a
 // policy in the tenant lists it in AllowedScopes. It answers
-// ErrScopeNotFound for a missing scope.
+// ErrScopeNotFound for a missing scope and for one of another tenant.
 func (e *Engine) DeleteScope(ctx context.Context, scopeID id.ScopeID) error {
-	s, err := e.store.Scopes().Get(ctx, scopeID)
+	s, err := e.scopeFor(ctx, scopeID)
 	if err != nil {
 		return err
 	}
-	children, err := e.store.Scopes().List(ctx, &scope.ListFilter{TenantID: s.TenantID, Parent: s.Name, Limit: 1})
+	children, err := e.store.Scopes().List(ctx, &scope.ListFilter{TenantID: s.TenantID, NoTenant: s.TenantID == "", Parent: s.Name, Limit: 1})
 	if err != nil {
 		return fmt.Errorf("list child scopes: %w", err)
 	}
@@ -770,7 +800,7 @@ func (e *Engine) DeleteScope(ctx context.Context, scopeID id.ScopeID) error {
 		return ErrScopeHasChildren
 	}
 	for offset := 0; ; offset += scopePolicyPage {
-		pols, err := e.store.Policies().List(ctx, &policy.ListFilter{TenantID: s.TenantID, Limit: scopePolicyPage, Offset: offset})
+		pols, err := e.store.Policies().List(ctx, &policy.ListFilter{TenantID: s.TenantID, NoTenant: s.TenantID == "", Limit: scopePolicyPage, Offset: offset})
 		if err != nil {
 			return fmt.Errorf("list policies: %w", err)
 		}
@@ -788,7 +818,7 @@ func (e *Engine) DeleteScope(ctx context.Context, scopeID id.ScopeID) error {
 
 // AssignScopes assigns scopes to a key by name.
 func (e *Engine) AssignScopes(ctx context.Context, keyID id.KeyID, scopeNames []string) error {
-	k, err := e.store.Keys().Get(ctx, keyID)
+	k, err := e.keyFor(ctx, keyID)
 	if err != nil {
 		return fmt.Errorf("get key: %w", err)
 	}
@@ -830,6 +860,9 @@ func (e *Engine) checkScopes(ctx context.Context, tenantID string, pol *policy.P
 
 // RemoveScopes removes scopes from a key by name.
 func (e *Engine) RemoveScopes(ctx context.Context, keyID id.KeyID, scopeNames []string) error {
+	if _, err := e.keyFor(ctx, keyID); err != nil {
+		return fmt.Errorf("get key: %w", err)
+	}
 	return e.store.Scopes().RemoveFromKey(ctx, keyID, scopeNames)
 }
 
@@ -846,17 +879,24 @@ func (e *Engine) RecordUsage(ctx context.Context, rec *usage.Record) error {
 
 // QueryUsage queries usage records.
 func (e *Engine) QueryUsage(ctx context.Context, filter *usage.QueryFilter) ([]*usage.Record, error) {
-	return e.store.Usages().Query(ctx, filter)
+	return usageFor(ctx, e, filter,
+		func(f *usage.QueryFilter) ([]*usage.Record, error) { return e.store.Usages().Query(ctx, f) },
+		func(r *usage.Record) string { return r.TenantID })
 }
 
 // AggregateUsage returns aggregated usage statistics.
 func (e *Engine) AggregateUsage(ctx context.Context, filter *usage.QueryFilter) ([]*usage.Aggregation, error) {
-	return e.store.Usages().Aggregate(ctx, filter)
+	return usageFor(ctx, e, filter,
+		func(f *usage.QueryFilter) ([]*usage.Aggregation, error) { return e.store.Usages().Aggregate(ctx, f) },
+		func(a *usage.Aggregation) string { return a.TenantID })
 }
 
 // ListRotations returns rotation records matching the filter.
 func (e *Engine) ListRotations(ctx context.Context, filter *rotation.ListFilter) ([]*rotation.Record, error) {
-	return e.store.Rotations().List(ctx, filter)
+	f := copyFilter(filter)
+	return listFor(ctx, &f.TenantID, &f.NoTenant,
+		func() ([]*rotation.Record, error) { return e.store.Rotations().List(ctx, f) },
+		func(r *rotation.Record) string { return r.TenantID })
 }
 
 // ──────────────────────────────────────────────────

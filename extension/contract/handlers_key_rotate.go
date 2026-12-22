@@ -53,6 +53,7 @@ func keysRotateHandler(deps Deps) func(context.Context, keysRotateRequest, dashc
 		if err != nil {
 			return keysRotateResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		subject, err := requireUser(p)
 		if err != nil {
 			return keysRotateResponse{}, err
@@ -83,14 +84,14 @@ func keysRotateHandler(deps Deps) func(context.Context, keysRotateRequest, dashc
 		// Resolve the window here, the way the engine would, so the response
 		// can describe it without another read. A missing policy means none;
 		// any other failure stops before anything is rotated. Like the
-		// engine, this does not check the policy's tenant: only its grace is
-		// used, and it is never shown.
+		// engine, this reads the key's own policy from the store and does not
+		// check its tenant: only its grace is used, and it is never shown.
 		grace := defaultGrace
 		switch {
 		case in.GraceSeconds != nil:
 			grace = time.Duration(*in.GraceSeconds) * time.Second
 		case k.PolicyID != nil:
-			pol, perr := deps.Engine.GetPolicy(ctx, *k.PolicyID)
+			pol, perr := deps.Engine.Store().Policies().Get(ctx, *k.PolicyID)
 			switch {
 			case perr == nil:
 				if pol.GracePeriod > 0 {
@@ -165,6 +166,7 @@ func keysEndGraceHandler(deps Deps) func(context.Context, keysEndGraceRequest, d
 		if err != nil {
 			return keysEndGraceResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		if _, uerr := requireUser(p); uerr != nil {
 			return keysEndGraceResponse{}, uerr
 		}

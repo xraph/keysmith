@@ -175,3 +175,16 @@ func engineCtx(ctx context.Context, app, tenant string) context.Context {
 	ctx = keysmith.WithTenant(ctx, app, tenant)
 	return forge.WithScope(ctx, forge.NewOrgScope(app, tenant))
 }
+
+// tenantCtx is engineCtx for a handler that labels no new row: it keeps the
+// app the request already has. Every handler that calls the engine moves onto
+// it right after tenantFrom. The engine keeps each call inside the context's
+// tenant, and the request's own Scope can name another org, or none, when the
+// tenant came from a claim or from config.
+func tenantCtx(ctx context.Context, tenant string) context.Context {
+	app := ""
+	if sc, ok := forge.ScopeFrom(ctx); ok {
+		app = sc.AppID()
+	}
+	return engineCtx(ctx, app, tenant)
+}

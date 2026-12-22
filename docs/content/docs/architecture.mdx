@@ -100,7 +100,7 @@ Keysmith enforces tenant isolation at multiple layers:
 | Layer | Mechanism |
 | ----- | --------- |
 | Context | `keysmith.WithTenant` (or `forge.Scope`) puts the app ID and tenant ID on `context.Context` |
-| Engine | Management operations read the tenant from the context before querying the store |
+| Engine | Management operations read the tenant from the context, and another tenant's key, policy or scope reads as not found |
 | Store | List queries filter by tenant ID; the app ID is recorded but not used to filter reads |
 | Validation | `ValidateKey` looks the hash up across all tenants and returns the key's tenant; it doesn't compare it with the context |
 | Plugin hooks | Lifecycle events carry the key, and so its tenant, for audit and metrics |

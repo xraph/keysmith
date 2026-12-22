@@ -36,6 +36,7 @@ func rotationsListHandler(deps Deps) func(context.Context, rotationsListRequest,
 		if err != nil {
 			return rotationsListResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		filter := &rotation.ListFilter{TenantID: tenant}
 		if raw := strings.TrimSpace(in.KeyID); raw != "" {
 			kid, kerr := id.ParseKeyID(raw)

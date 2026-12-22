@@ -31,7 +31,7 @@ When running as a Forge extension, Keysmith automatically extracts scope from `f
 | Layer | Mechanism |
 | ----- | --------- |
 | Context | `WithTenant` (or `forge.Scope` under Forge) puts the app ID and tenant ID on `context.Context` |
-| Engine | Create, list and management operations read the tenant from the context |
+| Engine | Create, list and management operations read the tenant from the context. A key, policy or scope of another tenant answers the same not-found error as a missing one |
 | Store | List queries filter by tenant ID. The app ID is recorded on rows but never used as a read filter |
 | Validation | `ValidateKey` looks the key up by hash across all tenants and tells you which tenant it belongs to. It doesn't compare that with the tenant on the context |
 | Plugin hooks | Lifecycle events carry the key's tenant for audit and metrics |
@@ -51,7 +51,17 @@ WHERE tenant_id = $1
 ORDER BY created_at DESC
 ```
 
-A key created by tenant A is never returned when tenant B lists keys. Don't call an operation with an empty tenant: an empty tenant in a store filter matches every tenant's rows.
+A key created by tenant A is never returned when tenant B lists keys. If you call a store directly, set `TenantID` on the filter: an empty one matches every tenant's rows, and `NoTenant: true` asks for only the rows without a tenant.
+
+## What a context can reach
+
+| Context | Reaches |
+| ------- | ------- |
+| A `forge.Scope` with an org, or `WithTenant` with a tenant | That tenant's rows |
+| A `forge.Scope` without an org, or `WithTenant` with an empty tenant | Rows without a tenant |
+| Neither | Every row |
+
+The last one is for trusted in-process code, such as a job that rotates keys on a schedule. Never hand the engine a request context you haven't put a tenant on. Keysmith's own HTTP API doesn't: a request that carries neither reaches only rows without a tenant.
 
 ## Key validation across tenants
 

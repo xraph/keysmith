@@ -177,7 +177,7 @@ func (s *keyStore) List(ctx context.Context, filter *key.ListFilter) ([]*key.Key
 	q := s.db.NewSelect(&models).OrderExpr("created_at DESC, id DESC")
 
 	if filter != nil {
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			q = q.Where("tenant_id = ?", filter.TenantID)
 		}
 		if filter.Environment != "" {
@@ -219,7 +219,7 @@ func (s *keyStore) Count(ctx context.Context, filter *key.ListFilter) (int64, er
 	q := s.db.NewSelect((*keyModel)(nil))
 
 	if filter != nil {
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			q = q.Where("tenant_id = ?", filter.TenantID)
 		}
 		if filter.Environment != "" {

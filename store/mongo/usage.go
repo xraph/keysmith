@@ -51,7 +51,7 @@ func (s *usageStore) Query(ctx context.Context, filter *usage.QueryFilter) ([]*u
 		if filter.KeyID != nil {
 			f["key_id"] = filter.KeyID.String()
 		}
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			f["tenant_id"] = filter.TenantID
 		}
 		if filter.After != nil || filter.Before != nil {
@@ -108,7 +108,7 @@ func (s *usageStore) Aggregate(ctx context.Context, filter *usage.QueryFilter) (
 	}
 
 	match := bson.M{}
-	if filter.TenantID != "" {
+	if filter.TenantID != "" || filter.NoTenant {
 		match["tenant_id"] = filter.TenantID
 	}
 	if filter.KeyID != nil {
@@ -189,7 +189,7 @@ func (s *usageStore) Count(ctx context.Context, filter *usage.QueryFilter) (int6
 		if filter.KeyID != nil {
 			f["key_id"] = filter.KeyID.String()
 		}
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			f["tenant_id"] = filter.TenantID
 		}
 		if filter.After != nil || filter.Before != nil {

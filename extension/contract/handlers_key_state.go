@@ -64,6 +64,7 @@ func keyStateChange(
 	if err != nil {
 		return keyResponse{}, err
 	}
+	ctx = tenantCtx(ctx, tenant)
 	if _, uerr := requireUser(p); uerr != nil {
 		return keyResponse{}, uerr
 	}

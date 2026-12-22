@@ -94,7 +94,7 @@ func (s *scopeStore) List(ctx context.Context, filter *scope.ListFilter) ([]*sco
 
 	f := bson.M{}
 	if filter != nil {
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			f["tenant_id"] = filter.TenantID
 		}
 		if filter.Parent != "" {

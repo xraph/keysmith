@@ -16,7 +16,7 @@ func (a *API) listRotations(ctx forge.Context, req *ListRotationsRequest) ([]*Ro
 		return nil, forge.BadRequest(fmt.Sprintf("invalid key ID: %v", err))
 	}
 
-	records, err := a.eng.ListRotations(ctx.Context(), &rotation.ListFilter{
+	records, err := a.eng.ListRotations(callerContext(ctx), &rotation.ListFilter{
 		KeyID:  &keyID,
 		Limit:  defaultLimit(req.Limit),
 		Offset: req.Offset,

@@ -31,7 +31,7 @@ func (a *API) createPolicy(ctx forge.Context, req *CreatePolicyRequest) (*Policy
 		UpdatedAt:       time.Now(),
 	}
 
-	if err := a.eng.CreatePolicy(ctx.Context(), pol); err != nil {
+	if err := a.eng.CreatePolicy(callerContext(ctx), pol); err != nil {
 		return nil, mapStoreError(err)
 	}
 
@@ -45,7 +45,7 @@ func (a *API) getPolicy(ctx forge.Context, _ *GetPolicyRequest) (*PolicyResponse
 		return nil, forge.BadRequest(fmt.Sprintf("invalid policy ID: %v", err))
 	}
 
-	pol, err := a.eng.GetPolicy(ctx.Context(), polID)
+	pol, err := a.eng.GetPolicy(callerContext(ctx), polID)
 	if err != nil {
 		return nil, mapStoreError(err)
 	}
@@ -55,7 +55,7 @@ func (a *API) getPolicy(ctx forge.Context, _ *GetPolicyRequest) (*PolicyResponse
 }
 
 func (a *API) listPolicies(ctx forge.Context, req *ListPoliciesRequest) ([]*PolicyResponse, error) {
-	policies, err := a.eng.ListPolicies(ctx.Context(), &policy.ListFilter{
+	policies, err := a.eng.ListPolicies(callerContext(ctx), &policy.ListFilter{
 		Limit:  defaultLimit(req.Limit),
 		Offset: req.Offset,
 	})
@@ -76,7 +76,7 @@ func (a *API) updatePolicy(ctx forge.Context, req *UpdatePolicyRequest) (*Policy
 		return nil, forge.BadRequest(fmt.Sprintf("invalid policy ID: %v", err))
 	}
 
-	pol, err := a.eng.GetPolicy(ctx.Context(), polID)
+	pol, err := a.eng.GetPolicy(callerContext(ctx), polID)
 	if err != nil {
 		return nil, mapStoreError(err)
 	}
@@ -96,7 +96,7 @@ func (a *API) updatePolicy(ctx forge.Context, req *UpdatePolicyRequest) (*Policy
 	pol.MonthlyQuota = req.MonthlyQuota
 	pol.UpdatedAt = time.Now()
 
-	if err := a.eng.UpdatePolicy(ctx.Context(), pol); err != nil {
+	if err := a.eng.UpdatePolicy(callerContext(ctx), pol); err != nil {
 		return nil, mapStoreError(err)
 	}
 
@@ -110,7 +110,7 @@ func (a *API) deletePolicy(ctx forge.Context, _ *DeletePolicyRequest) (*struct{}
 		return nil, forge.BadRequest(fmt.Sprintf("invalid policy ID: %v", err))
 	}
 
-	if err := a.eng.DeletePolicy(ctx.Context(), polID); err != nil {
+	if err := a.eng.DeletePolicy(callerContext(ctx), polID); err != nil {
 		return nil, mapStoreError(err)
 	}
 

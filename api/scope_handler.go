@@ -20,7 +20,7 @@ func (a *API) createScope(ctx forge.Context, req *CreateScopeRequest) (*ScopeRes
 		CreatedAt:   time.Now(),
 	}
 
-	if err := a.eng.CreateScope(ctx.Context(), sc); err != nil {
+	if err := a.eng.CreateScope(callerContext(ctx), sc); err != nil {
 		return nil, mapStoreError(err)
 	}
 
@@ -29,7 +29,7 @@ func (a *API) createScope(ctx forge.Context, req *CreateScopeRequest) (*ScopeRes
 }
 
 func (a *API) listScopes(ctx forge.Context, req *ListScopesRequest) ([]*ScopeResponse, error) {
-	scopes, err := a.eng.ListScopes(ctx.Context(), &scope.ListFilter{
+	scopes, err := a.eng.ListScopes(callerContext(ctx), &scope.ListFilter{
 		Parent: req.Parent,
 		Limit:  defaultLimit(req.Limit),
 		Offset: req.Offset,
@@ -51,7 +51,7 @@ func (a *API) deleteScope(ctx forge.Context, _ *DeleteScopeRequest) (*struct{}, 
 		return nil, forge.BadRequest(fmt.Sprintf("invalid scope ID: %v", err))
 	}
 
-	if err := a.eng.DeleteScope(ctx.Context(), scopeID); err != nil {
+	if err := a.eng.DeleteScope(callerContext(ctx), scopeID); err != nil {
 		return nil, mapStoreError(err)
 	}
 
@@ -64,7 +64,7 @@ func (a *API) assignScopes(ctx forge.Context, req *AssignScopesRequest) (*struct
 		return nil, forge.BadRequest(fmt.Sprintf("invalid key ID: %v", err))
 	}
 
-	if err := a.eng.AssignScopes(ctx.Context(), keyID, req.Scopes); err != nil {
+	if err := a.eng.AssignScopes(callerContext(ctx), keyID, req.Scopes); err != nil {
 		return nil, mapStoreError(err)
 	}
 
@@ -77,7 +77,7 @@ func (a *API) removeScopes(ctx forge.Context, req *RemoveScopesRequest) (*struct
 		return nil, forge.BadRequest(fmt.Sprintf("invalid key ID: %v", err))
 	}
 
-	if err := a.eng.RemoveScopes(ctx.Context(), keyID, req.Scopes); err != nil {
+	if err := a.eng.RemoveScopes(callerContext(ctx), keyID, req.Scopes); err != nil {
 		return nil, mapStoreError(err)
 	}
 

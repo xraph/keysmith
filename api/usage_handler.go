@@ -17,7 +17,7 @@ func (a *API) getKeyUsage(ctx forge.Context, req *GetKeyUsageRequest) ([]*UsageR
 		return nil, forge.BadRequest(fmt.Sprintf("invalid key ID: %v", err))
 	}
 
-	records, err := a.eng.QueryUsage(ctx.Context(), &usage.QueryFilter{
+	records, err := a.eng.QueryUsage(callerContext(ctx), &usage.QueryFilter{
 		KeyID:  &keyID,
 		After:  parseTime(req.After),
 		Before: parseTime(req.Before),
@@ -41,7 +41,7 @@ func (a *API) getKeyUsageAggregate(ctx forge.Context, req *GetKeyUsageAggregateR
 		return nil, forge.BadRequest(fmt.Sprintf("invalid key ID: %v", err))
 	}
 
-	aggs, err := a.eng.AggregateUsage(ctx.Context(), &usage.QueryFilter{
+	aggs, err := a.eng.AggregateUsage(callerContext(ctx), &usage.QueryFilter{
 		KeyID:  &keyID,
 		Period: periodOrDefault(req.Period),
 		After:  parseTime(req.After),
@@ -62,7 +62,7 @@ func (a *API) getKeyUsageAggregate(ctx forge.Context, req *GetKeyUsageAggregateR
 }
 
 func (a *API) listUsage(ctx forge.Context, req *ListUsageRequest) ([]*AggregationResponse, error) {
-	aggs, err := a.eng.AggregateUsage(ctx.Context(), &usage.QueryFilter{
+	aggs, err := a.eng.AggregateUsage(callerContext(ctx), &usage.QueryFilter{
 		Period: periodOrDefault(req.Period),
 		After:  parseTime(req.After),
 		Before: parseTime(req.Before),
