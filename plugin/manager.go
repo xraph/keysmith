@@ -60,11 +60,12 @@ func (m *Manager) FireKeyValidated(ctx context.Context, k *key.Key) error {
 	return nil
 }
 
-// FireKeyValidationFailed dispatches to all plugins that implement KeyValidationFailed.
-func (m *Manager) FireKeyValidationFailed(ctx context.Context, rawKey string, validationErr error) error {
+// FireKeyValidationFailed dispatches to all plugins that implement
+// KeyValidationFailed. Pass a redacted hint, never the raw key: hooks log it.
+func (m *Manager) FireKeyValidationFailed(ctx context.Context, keyHint string, validationErr error) error {
 	for _, p := range m.plugins {
 		if h, ok := p.(KeyValidationFailed); ok {
-			if err := h.OnKeyValidationFailed(ctx, rawKey, validationErr); err != nil {
+			if err := h.OnKeyValidationFailed(ctx, keyHint, validationErr); err != nil {
 				return err
 			}
 		}

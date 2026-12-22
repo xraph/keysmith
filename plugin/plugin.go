@@ -76,8 +76,12 @@ type KeyValidated interface {
 // KeyValidationFailed is called when key validation fails: the key is unknown
 // or inactive. It is not called when the key store cannot answer or the
 // context is cancelled, because the key was never judged.
+//
+// keyHint is safe to log. It is the presented key's prefix, environment and
+// last four characters ("sk_live_…a3f8"), less when the input doesn't look
+// like a key, and never the raw key.
 type KeyValidationFailed interface {
-	OnKeyValidationFailed(ctx context.Context, rawKey string, err error) error
+	OnKeyValidationFailed(ctx context.Context, keyHint string, err error) error
 }
 
 // KeyRotated is called when a key is rotated.

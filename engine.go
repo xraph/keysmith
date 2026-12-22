@@ -277,7 +277,7 @@ func (e *Engine) validateKey(ctx context.Context, rawKey string) (*ValidationRes
 			if lookupErr := lookupFailure(ctx, recErr, store.ErrRotationNotFound); lookupErr != nil {
 				return nil, lookupFailed(ctx, recErr), lookupErr
 			}
-			e.hookDone(ctx, hookKeyValidationFailed, e.hooks.FireKeyValidationFailed(ctx, rawKey, err))
+			e.hookDone(ctx, hookKeyValidationFailed, e.hooks.FireKeyValidationFailed(ctx, redactKey(rawKey), err))
 			return nil, validation{result: validationInvalid}, ErrInvalidKey
 		}
 		// A record with no OldHint was written before the grace fix, when
@@ -287,7 +287,7 @@ func (e *Engine) validateKey(ctx context.Context, rawKey string) (*ValidationRes
 		// migration closes these rows; this guard covers a store where it
 		// has not run, such as mongo's index-only Store.Migrate.
 		if rec.OldHint == "" {
-			e.hookDone(ctx, hookKeyValidationFailed, e.hooks.FireKeyValidationFailed(ctx, rawKey, err))
+			e.hookDone(ctx, hookKeyValidationFailed, e.hooks.FireKeyValidationFailed(ctx, redactKey(rawKey), err))
 			return nil, validation{result: validationInvalid}, ErrInvalidKey
 		}
 		k, err = e.store.Keys().Get(ctx, rec.KeyID)
@@ -295,7 +295,7 @@ func (e *Engine) validateKey(ctx context.Context, rawKey string) (*ValidationRes
 			if lookupErr := lookupFailure(ctx, err, store.ErrKeyNotFound); lookupErr != nil {
 				return nil, lookupFailed(ctx, err), lookupErr
 			}
-			e.hookDone(ctx, hookKeyValidationFailed, e.hooks.FireKeyValidationFailed(ctx, rawKey, err))
+			e.hookDone(ctx, hookKeyValidationFailed, e.hooks.FireKeyValidationFailed(ctx, redactKey(rawKey), err))
 			return nil, validation{result: validationInvalid}, ErrInvalidKey
 		}
 		out.viaPrevious = true
@@ -308,7 +308,7 @@ func (e *Engine) validateKey(ctx context.Context, rawKey string) (*ValidationRes
 	// otherwise: a stale full-row write racing a revoke can put State back
 	// and leave RevokedAt set.
 	if k.State != key.StateActive || k.RevokedAt != nil {
-		e.hookDone(ctx, hookKeyValidationFailed, e.hooks.FireKeyValidationFailed(ctx, rawKey, ErrKeyInactive))
+		e.hookDone(ctx, hookKeyValidationFailed, e.hooks.FireKeyValidationFailed(ctx, redactKey(rawKey), ErrKeyInactive))
 		out.result = validationInactive
 		return nil, out, ErrKeyInactive
 	}
