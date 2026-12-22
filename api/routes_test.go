@@ -250,3 +250,36 @@ func TestHandlerCanBeCalledTwice(t *testing.T) {
 	a.Handler()
 	call[[]KeyResponse](t, a.Handler(), http.MethodGet, "/v1/keys", "", http.StatusOK)
 }
+
+// A duration nobody can read used to be stored as zero, which for
+// max_key_lifetime means no cap at all.
+func TestPolicyRoutesRefuseUnreadableDurations(t *testing.T) {
+	h := New(newTestEngine(t), nil).Handler()
+	pol := call[PolicyResponse](t, h, http.MethodPost, "/v1/policies", `{"name":"std","max_key_lifetime":"90d"}`, http.StatusCreated)
+
+	for _, field := range []string{"rate_limit_window", "max_key_lifetime", "rotation_period", "grace_period"} {
+		// The last two are past what a duration can hold.
+		for _, bad := range []string{"soon", "90", "1.5d", "d", "-1h", "200000d", "99999999999999999999w"} {
+			body := `{"name":"new","` + field + `":"` + bad + `"}`
+			for method, path := range map[string]string{
+				http.MethodPost: "/v1/policies",
+				http.MethodPut:  "/v1/policies/" + pol.ID,
+			} {
+				rec := as(context.Background(), h, method, path, body)
+				assert.Equal(t, http.StatusBadRequest, rec.Code, "%s %s: %s", method, body, rec.Body)
+				assert.Contains(t, rec.Body.String(), field, "%s %s", method, body)
+			}
+		}
+	}
+
+	policies := call[[]PolicyResponse](t, h, http.MethodGet, "/v1/policies", "", http.StatusOK)
+	require.Len(t, policies, 1, "a refused create stores nothing")
+	assert.Equal(t, "std", policies[0].Name)
+	assert.Equal(t, "2160h0m0s", policies[0].MaxKeyLifetime, "a refused update changes nothing")
+
+	// What the API answers, zeros included, can be sent back.
+	got := call[PolicyResponse](t, h, http.MethodPut, "/v1/policies/"+pol.ID,
+		`{"name":"std","rate_limit_window":"0s","max_key_lifetime":"2160h0m0s","rotation_period":"2w","grace_period":""}`, http.StatusOK)
+	assert.Equal(t, "2160h0m0s", got.MaxKeyLifetime)
+	assert.Equal(t, "336h0m0s", got.RotationPeriod)
+}

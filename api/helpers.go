@@ -3,7 +3,10 @@ package api
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/xraph/forge"
@@ -105,50 +108,52 @@ func timeParam(name, s string) (*time.Time, error) {
 	return &t, nil
 }
 
-// parseDuration is durationParam for the callers that read a duration they
-// cannot parse as zero.
-func parseDuration(s string) time.Duration {
-	d, err := durationParam(s)
-	if err != nil {
-		return 0
-	}
-	return d
-}
-
-// durationParam reads a Go duration, or whole days or weeks as in 30d and 2w.
-// An empty string is zero.
-func durationParam(s string) (time.Duration, error) {
+// durationParam reads a duration field: a Go duration, or whole days or weeks
+// as in 30d and 2w. An empty string is zero. One that does not parse, is
+// negative or is too long to hold is a 400: reading it as zero would lift the
+// limit the caller asked for.
+func durationParam(name, s string) (time.Duration, error) {
 	if s == "" {
 		return 0, nil
 	}
-	d, err := time.ParseDuration(s)
-	if err == nil {
+	if d, err := time.ParseDuration(s); err == nil && d >= 0 {
 		return d, nil
 	}
-	if len(s) > 1 {
-		unit := time.Duration(0)
-		switch s[len(s)-1] {
-		case 'd':
-			unit = 24 * time.Hour
-		case 'w':
-			unit = 7 * 24 * time.Hour
+	for suffix, unit := range map[string]time.Duration{"d": 24 * time.Hour, "w": 7 * 24 * time.Hour} {
+		count, ok := strings.CutSuffix(s, suffix)
+		if !ok {
+			continue
 		}
-		var n int
-		if unit > 0 && parseIntFromString(s[:len(s)-1], &n) == nil {
+		n, err := strconv.ParseInt(count, 10, 64)
+		if err == nil && n >= 0 && n <= math.MaxInt64/int64(unit) {
 			return time.Duration(n) * unit, nil
 		}
 	}
-	return 0, err
+	return 0, forge.BadRequest(name + " must be a duration such as 90s, 24h, 30d or 0s")
 }
 
-func parseIntFromString(s string, out *int) error {
-	n := 0
-	for _, c := range s {
-		if c < '0' || c > '9' {
-			return errors.New("not a number")
+// policyDurations are the duration fields that creating and updating a policy
+// share.
+type policyDurations struct {
+	rateLimitWindow, maxKeyLifetime, rotationPeriod, gracePeriod time.Duration
+}
+
+func parsePolicyDurations(rateLimitWindow, maxKeyLifetime, rotationPeriod, gracePeriod string) (policyDurations, error) {
+	var d policyDurations
+	for _, f := range []struct {
+		name, value string
+		dst         *time.Duration
+	}{
+		{"rate_limit_window", rateLimitWindow, &d.rateLimitWindow},
+		{"max_key_lifetime", maxKeyLifetime, &d.maxKeyLifetime},
+		{"rotation_period", rotationPeriod, &d.rotationPeriod},
+		{"grace_period", gracePeriod, &d.gracePeriod},
+	} {
+		parsed, err := durationParam(f.name, f.value)
+		if err != nil {
+			return policyDurations{}, err
 		}
-		n = n*10 + int(c-'0')
+		*f.dst = parsed
 	}
-	*out = n
-	return nil
+	return d, nil
 }

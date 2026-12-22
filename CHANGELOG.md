@@ -16,6 +16,7 @@ Notes for changes that need more than a commit subject. Every release's full com
 - Optional fields were required. You can now create a key without `description` or `policy_id`, a policy with only a `name`, and a scope without `description` or `parent`, and revoke a key without a `reason`. The OpenAPI spec lists the same required fields the server does.
 - Every route with a response body sent it twice, one JSON document after the other, and strict parsers refused it. The body is now one document.
 - The rotate route ignored `grace_period`, so the previous key kept working for the default window even if you asked for `0s`. It's honoured now, and one that can't be parsed is a 400.
+- Creating or updating a policy read a duration it couldn't parse as zero, so a typo in `max_key_lifetime` stored a policy with no cap. An unreadable or negative `rate_limit_window`, `max_key_lifetime`, `rotation_period` or `grace_period` is now a 400 that names the field. Policies already stored aren't changed, so check yours for a cap that reads `0s`.
 
 ### Changed
 

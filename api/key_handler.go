@@ -101,9 +101,9 @@ func (a *API) rotateKey(ctx forge.Context, req *RotateKeyRequest) (*KeyCreateRes
 
 	var opts []keysmith.RotateOption
 	if req.GracePeriod != "" {
-		grace, graceErr := durationParam(req.GracePeriod)
-		if graceErr != nil || grace < 0 {
-			return nil, forge.BadRequest("grace_period must be a duration such as 24h, 7d or 0s")
+		grace, graceErr := durationParam("grace_period", req.GracePeriod)
+		if graceErr != nil {
+			return nil, graceErr
 		}
 		opts = append(opts, keysmith.WithGrace(grace))
 	}

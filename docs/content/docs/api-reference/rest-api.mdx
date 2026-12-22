@@ -181,7 +181,7 @@ POST /v1/policies
 }
 ```
 
-Only `name` is required. The other fields are `description`, `burst_limit`, `allowed_scopes`, `rotation_period`, `grace_period`, `daily_quota` and `monthly_quota`. Durations take Go's units plus whole days and weeks, such as `90d` or `2w`.
+Only `name` is required. The other fields are `description`, `burst_limit`, `allowed_scopes`, `rotation_period`, `grace_period`, `daily_quota` and `monthly_quota`. Durations take Go's units plus whole days and weeks, such as `90d` or `2w`. One the server can't read, or a negative one, is a 400.
 
 ### List policies
 
