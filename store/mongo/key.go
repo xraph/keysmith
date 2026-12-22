@@ -189,7 +189,7 @@ func (s *keyStore) List(ctx context.Context, filter *key.ListFilter) ([]*key.Key
 
 	f := bson.M{}
 	if filter != nil {
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			f["tenant_id"] = filter.TenantID
 		}
 		if filter.Environment != "" {
@@ -237,7 +237,7 @@ func (s *keyStore) List(ctx context.Context, filter *key.ListFilter) ([]*key.Key
 func (s *keyStore) Count(ctx context.Context, filter *key.ListFilter) (int64, error) {
 	f := bson.M{}
 	if filter != nil {
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			f["tenant_id"] = filter.TenantID
 		}
 		if filter.Environment != "" {

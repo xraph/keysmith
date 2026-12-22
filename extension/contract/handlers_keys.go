@@ -91,6 +91,7 @@ func keysListHandler(deps Deps) func(context.Context, keysListRequest, dashcontr
 		if err != nil {
 			return keysListResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		switch in.Environment {
 		case "", string(key.EnvLive), string(key.EnvTest), string(key.EnvStaging):
 		default:
@@ -148,6 +149,7 @@ func keysDetailHandler(deps Deps) func(context.Context, keysDetailRequest, dashc
 		if err != nil {
 			return keysDetailResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		k, err := loadKeyForTenant(ctx, deps, tenant, in.ID, "keys.detail")
 		if err != nil {
 			return keysDetailResponse{}, err

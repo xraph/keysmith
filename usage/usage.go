@@ -70,8 +70,11 @@ type Aggregation struct {
 
 // QueryFilter contains filters for querying usage.
 type QueryFilter struct {
-	KeyID    *id.KeyID  `json:"key_id,omitempty"`
-	TenantID string     `json:"tenant_id,omitempty"`
+	KeyID    *id.KeyID `json:"key_id,omitempty"`
+	TenantID string    `json:"tenant_id,omitempty"`
+	// NoTenant asks for only the rows without a tenant. An empty TenantID on
+	// its own matches every tenant's rows. Ignored when TenantID is set.
+	NoTenant bool       `json:"no_tenant,omitempty"`
 	After    *time.Time `json:"after,omitempty"`
 	Before   *time.Time `json:"before,omitempty"`
 	Period   string     `json:"period,omitempty"`

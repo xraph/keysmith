@@ -50,6 +50,7 @@ func overviewHandler(deps Deps) func(context.Context, overviewRequest, dashcontr
 		if err != nil {
 			return overviewResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		now := time.Now()
 		out := overviewResponse{
 			EnforcedFields: enforcedPolicyFieldCount(deps.Engine.RateLimiterConfigured()),

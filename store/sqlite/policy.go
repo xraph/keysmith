@@ -88,7 +88,7 @@ func (s *policyStore) List(ctx context.Context, filter *policy.ListFilter) ([]*p
 	q := s.sdb.NewSelect(&models).OrderExpr("created_at DESC, id DESC")
 
 	if filter != nil {
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			q = q.Where("tenant_id = ?", filter.TenantID)
 		}
 		if filter.Limit > 0 {
@@ -118,7 +118,7 @@ func (s *policyStore) Count(ctx context.Context, filter *policy.ListFilter) (int
 	q := s.sdb.NewSelect((*policyModel)(nil))
 
 	if filter != nil {
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			q = q.Where("tenant_id = ?", filter.TenantID)
 		}
 	}

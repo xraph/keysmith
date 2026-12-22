@@ -302,6 +302,7 @@ func policiesCreateHandler(deps Deps) func(context.Context, policyFields, dashco
 		if err != nil {
 			return policyResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		app, err := appFrom(p, deps)
 		if err != nil {
 			return policyResponse{}, err
@@ -331,6 +332,7 @@ func policiesUpdateHandler(deps Deps) func(context.Context, policiesUpdateReques
 		if err != nil {
 			return policyResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		// Edit the loaded row: UpdatePolicy checks the name against
 		// pol.TenantID and writes the whole row back.
 		pol, err := loadPolicyForTenant(ctx, deps, tenant, in.ID, intent)
@@ -378,6 +380,7 @@ func policiesDeleteHandler(deps Deps) func(context.Context, policyIDRequest, das
 		if err != nil {
 			return policiesDeleteResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		pol, err := loadPolicyForTenant(ctx, deps, tenant, in.ID, intent)
 		if err != nil {
 			return policiesDeleteResponse{}, err

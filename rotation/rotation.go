@@ -47,7 +47,10 @@ type Record struct {
 type ListFilter struct {
 	KeyID    *id.KeyID `json:"key_id,omitempty"`
 	TenantID string    `json:"tenant_id,omitempty"`
-	Reason   Reason    `json:"reason,omitempty"`
-	Limit    int       `json:"limit,omitempty"`
-	Offset   int       `json:"offset,omitempty"`
+	// NoTenant asks for only the rows without a tenant. An empty TenantID on
+	// its own matches every tenant's rows. Ignored when TenantID is set.
+	NoTenant bool   `json:"no_tenant,omitempty"`
+	Reason   Reason `json:"reason,omitempty"`
+	Limit    int    `json:"limit,omitempty"`
+	Offset   int    `json:"offset,omitempty"`
 }

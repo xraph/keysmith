@@ -53,6 +53,7 @@ func policiesDetailHandler(deps Deps) func(context.Context, policyIDRequest, das
 		if err != nil {
 			return policiesDetailResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		pol, err := loadPolicyForTenant(ctx, deps, tenant, in.ID, intent)
 		if err != nil {
 			return policiesDetailResponse{}, err

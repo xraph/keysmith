@@ -85,7 +85,7 @@ type ValidationResult struct {
 func WithTenant(ctx context.Context, appID, tenantID string) context.Context
 ```
 
-There are no exported getters. The engine reads the tenant from what `WithTenant` set, or from `forge.Scope` under Forge.
+There are no exported getters. The engine reads the tenant from what `WithTenant` set, or from `forge.Scope` under Forge, and keeps every management call inside it (see [multi-tenancy](/docs/concepts/multi-tenancy#what-a-context-can-reach)).
 
 ## Functional options
 

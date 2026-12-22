@@ -84,7 +84,10 @@ type CreateResult struct {
 
 // ListFilter contains filters for listing keys.
 type ListFilter struct {
-	TenantID    string       `json:"tenant_id,omitempty"`
+	TenantID string `json:"tenant_id,omitempty"`
+	// NoTenant asks for only the rows without a tenant. An empty TenantID on
+	// its own matches every tenant's rows. Ignored when TenantID is set.
+	NoTenant    bool         `json:"no_tenant,omitempty"`
 	Environment Environment  `json:"environment,omitempty"`
 	State       State        `json:"state,omitempty"`
 	PolicyID    *id.PolicyID `json:"policy_id,omitempty"`

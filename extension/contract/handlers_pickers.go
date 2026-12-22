@@ -55,6 +55,7 @@ func policiesListHandler(deps Deps) func(context.Context, pickerRequest, dashcon
 		if err != nil {
 			return policiesListResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		limit, offset := clampPickerPage(in.Limit, in.Offset)
 		// One extra row tells us whether another page exists.
 		rows, err := deps.Engine.ListPolicies(ctx, &policy.ListFilter{
@@ -89,6 +90,7 @@ func scopesListHandler(deps Deps) func(context.Context, pickerRequest, dashcontr
 		if err != nil {
 			return scopesListResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		limit, offset := clampPickerPage(in.Limit, in.Offset)
 		rows, err := deps.Engine.ListScopes(ctx, &scope.ListFilter{
 			TenantID: tenant,

@@ -46,7 +46,7 @@ func (s *rotationStore) List(ctx context.Context, filter *rotation.ListFilter) (
 		if filter.KeyID != nil {
 			q = q.Where("key_id = ?", filter.KeyID.String())
 		}
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			q = q.Where("tenant_id = ?", filter.TenantID)
 		}
 		if filter.Reason != "" {

@@ -23,6 +23,9 @@ type Scope struct {
 // ListFilter contains filters for listing scopes.
 type ListFilter struct {
 	TenantID string `json:"tenant_id,omitempty"`
+	// NoTenant asks for only the rows without a tenant. An empty TenantID on
+	// its own matches every tenant's rows. Ignored when TenantID is set.
+	NoTenant bool   `json:"no_tenant,omitempty"`
 	Parent   string `json:"parent,omitempty"`
 	Limit    int    `json:"limit,omitempty"`
 	Offset   int    `json:"offset,omitempty"`

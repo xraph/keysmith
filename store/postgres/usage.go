@@ -55,7 +55,7 @@ func (s *usageStore) Query(ctx context.Context, filter *usage.QueryFilter) ([]*u
 		if filter.KeyID != nil {
 			q = q.Where("key_id = ?", filter.KeyID.String())
 		}
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			q = q.Where("tenant_id = ?", filter.TenantID)
 		}
 		if filter.After != nil {
@@ -112,7 +112,7 @@ func (s *usageStore) Aggregate(ctx context.Context, filter *usage.QueryFilter) (
 	}
 	args := []any{unit}
 	where := "TRUE"
-	if filter.TenantID != "" {
+	if filter.TenantID != "" || filter.NoTenant {
 		args = append(args, filter.TenantID)
 		where += fmt.Sprintf(" AND tenant_id = $%d", len(args))
 	}
@@ -191,7 +191,7 @@ func (s *usageStore) Count(ctx context.Context, filter *usage.QueryFilter) (int6
 		if filter.KeyID != nil {
 			q = q.Where("key_id = ?", filter.KeyID.String())
 		}
-		if filter.TenantID != "" {
+		if filter.TenantID != "" || filter.NoTenant {
 			q = q.Where("tenant_id = ?", filter.TenantID)
 		}
 		if filter.After != nil {

@@ -84,6 +84,7 @@ func usageSeriesHandler(deps Deps) func(context.Context, usageSeriesRequest, das
 		if err != nil {
 			return usageSeriesResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		switch in.Period {
 		case usage.PeriodHourly, usage.PeriodDaily, usage.PeriodMonthly:
 		default:
@@ -192,6 +193,7 @@ func usageRecordsHandler(deps Deps) func(context.Context, usageRecordsRequest, d
 		if err != nil {
 			return usageRecordsResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		after, err := parseUsageTime("after", in.After, false)
 		if err != nil {
 			return usageRecordsResponse{}, err

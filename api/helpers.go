@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -8,7 +9,16 @@ import (
 	"github.com/xraph/forge"
 
 	"github.com/xraph/keysmith"
+	"github.com/xraph/keysmith/internal/tenantctx"
 )
+
+// callerContext is the context a handler hands the engine. The engine trusts
+// a context that says nothing about a tenant and lets it reach every row. A
+// request never gets that: without a tenant it reaches only rows that have
+// none.
+func callerContext(ctx forge.Context) context.Context {
+	return tenantctx.Seal(ctx.Context())
+}
 
 // mapStoreError converts keysmith sentinel errors to forge HTTP errors.
 func mapStoreError(err error) error {

@@ -291,7 +291,7 @@ func matchKeyFilter(k *key.Key, f *key.ListFilter) bool {
 	if f == nil {
 		return true
 	}
-	if f.TenantID != "" && k.TenantID != f.TenantID {
+	if (f.TenantID != "" || f.NoTenant) && k.TenantID != f.TenantID {
 		return false
 	}
 	if f.Environment != "" && k.Environment != f.Environment {
@@ -386,7 +386,7 @@ func (s *policyStore) List(_ context.Context, filter *policy.ListFilter) ([]*pol
 
 	result := make([]*policy.Policy, 0, len(st.policies))
 	for _, p := range st.policies {
-		if filter != nil && filter.TenantID != "" && p.TenantID != filter.TenantID {
+		if filter != nil && (filter.TenantID != "" || filter.NoTenant) && p.TenantID != filter.TenantID {
 			continue
 		}
 		cp := *p
@@ -415,7 +415,7 @@ func (s *policyStore) Count(_ context.Context, filter *policy.ListFilter) (int64
 
 	var count int64
 	for _, p := range st.policies {
-		if filter != nil && filter.TenantID != "" && p.TenantID != filter.TenantID {
+		if filter != nil && (filter.TenantID != "" || filter.NoTenant) && p.TenantID != filter.TenantID {
 			continue
 		}
 		count++
@@ -618,7 +618,7 @@ func matchUsageFilter(rec *usage.Record, f *usage.QueryFilter) bool {
 	if f.KeyID != nil && rec.KeyID.String() != f.KeyID.String() {
 		return false
 	}
-	if f.TenantID != "" && rec.TenantID != f.TenantID {
+	if (f.TenantID != "" || f.NoTenant) && rec.TenantID != f.TenantID {
 		return false
 	}
 	if f.After != nil && rec.CreatedAt.Before(*f.After) {
@@ -733,7 +733,7 @@ func matchRotationFilter(r *rotation.Record, f *rotation.ListFilter) bool {
 	if f.KeyID != nil && r.KeyID.String() != f.KeyID.String() {
 		return false
 	}
-	if f.TenantID != "" && r.TenantID != f.TenantID {
+	if (f.TenantID != "" || f.NoTenant) && r.TenantID != f.TenantID {
 		return false
 	}
 	if f.Reason != "" && r.Reason != f.Reason {
@@ -829,7 +829,7 @@ func (s *scopeStore) List(_ context.Context, filter *scope.ListFilter) ([]*scope
 	result := make([]*scope.Scope, 0, len(st.scopes))
 	for _, sc := range st.scopes {
 		if filter != nil {
-			if filter.TenantID != "" && sc.TenantID != filter.TenantID {
+			if (filter.TenantID != "" || filter.NoTenant) && sc.TenantID != filter.TenantID {
 				continue
 			}
 			if filter.Parent != "" && sc.Parent != filter.Parent {

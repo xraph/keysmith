@@ -101,6 +101,7 @@ func keysCreateHandler(deps Deps) func(context.Context, keysCreateRequest, dashc
 		if err != nil {
 			return keyWithSecretResponse{}, err
 		}
+		ctx = tenantCtx(ctx, tenant)
 		app, err := appFrom(p, deps)
 		if err != nil {
 			return keyWithSecretResponse{}, err
@@ -147,7 +148,7 @@ func keysCreateHandler(deps Deps) func(context.Context, keysCreateRequest, dashc
 		if in.PolicyID != "" {
 			// One message for a malformed ID, a missing policy and another
 			// tenant's policy, so a foreign ID is never confirmed. The engine
-			// does not check the policy's tenant: this is the guard.
+			// refuses a foreign policy too.
 			pid, perr := id.ParsePolicyID(in.PolicyID)
 			if perr != nil {
 				return keyWithSecretResponse{}, badRequest("policy not found")
